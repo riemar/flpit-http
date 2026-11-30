@@ -18,8 +18,8 @@ jobs:
     name: Build native library (NativeAOT, linux-x64)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
       - name: NativeAOT prerequisites
@@ -28,7 +28,7 @@ jobs:
         run: python3 scripts/build_native.py --rid linux-x64
       - name: Exported C ABI
         run: nm -D --defined-only src/flpit/http/_lib/flpit_http_native.so | grep ' fh_'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: native-linux-x64
           path: src/flpit/http/_lib/flpit_http_native.so
@@ -56,12 +56,12 @@ jobs:
       HAMMER_SECONDS: "10"
       FLPIT_HTTP_TEST_SERVER: http://127.0.0.1:8765
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: native-linux-x64
           path: src/flpit/http/_lib
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
       - name: Test server (ASP.NET Core minimal API in a container, no secrets)
         run: |
           docker build -t flpit-http-testserver server/
@@ -84,12 +84,12 @@ jobs:
     needs: native
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: native-linux-x64
           path: src/flpit/http/_lib
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
       - name: Build the wheel (from the tree, with the library built by the native job) and the sdist
         run: uv build --wheel && uv build --sdist
       - name: Install the wheel in clean environments
@@ -99,7 +99,7 @@ jobs:
             uv pip install --python /tmp/smoke-$py/bin/python dist/*.whl
             /tmp/smoke-$py/bin/python -c "import flpit.http as h; c = h.HttpClient(); print('$py ok', h.__version__)"
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/

@@ -71,7 +71,7 @@ def test_fork_before_any_use(server):
     code = ("import os, json, sys\nimport flpit.http as h\n"
             "pid = os.fork()\n"
             "if pid == 0:\n"
-            "    print(json.dumps(h.HttpClient(sys.argv[1]).get('/echo').status_code)); os._exit(0)\n"
+            "    print(json.dumps(h.HttpClient(sys.argv[1]).get('/echo').status_code), flush=True); os._exit(0)\n"
             "os.waitpid(pid, 0)\n")
     import subprocess
     r = subprocess.run([sys.executable, "-W", "ignore", "-c", code, server], capture_output=True, text=True, timeout=30)
