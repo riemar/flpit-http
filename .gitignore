@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+.venvs/
+dist/
+build/
+native/bin/
+native/obj/
+native/out/
+*.dbg
+.pytest_cache/
+server/bin/
+server/obj/
+server/out/
+src/flpit/http/_lib/*.so

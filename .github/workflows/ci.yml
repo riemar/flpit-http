@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    name: Build native library (NativeAOT, linux-x64)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: NativeAOT prerequisites
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang zlib1g-dev
+      - name: Build
+        run: python3 scripts/build_native.py --rid linux-x64
+      - name: Exported C ABI
+        run: nm -D --defined-only src/flpit/http/_lib/flpit_http_native.so | grep ' fh_'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-linux-x64
+          path: src/flpit/http/_lib/flpit_http_native.so
+          if-no-files-found: error
+
+  test:
+    name: Test (Python ${{ matrix.python }})
+    needs: native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every CPython >= 3.12, including the free-threaded builds.
+        # 3.13t is left out on purpose: flpit depends on msgspec, which refuses to build for
+        # free-threaded 3.13 (free-threading is only supported from 3.14, PEP 779).
+        python: ["3.12", "3.13", "3.14", "3.14t"]
+        experimental: [false]
+        include:
+          # Pre-release until Python 3.15.0 is final; allowed to fail.
+          - { python: "3.15", experimental: true }
+          - { python: "3.15t", experimental: true }
+    env:
+      HAMMER_SECONDS: "10"
+      FLPIT_HTTP_TEST_SERVER: http://127.0.0.1:8765
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-linux-x64
+          path: src/flpit/http/_lib
+      - uses: astral-sh/setup-uv@v6
+      - name: Test server (ASP.NET Core minimal API in a container, no secrets)
+        run: |
+          docker build -t flpit-http-testserver server/
+          docker run -d --rm --name testserver -p 127.0.0.1:8765:8080 flpit-http-testserver
+          for i in $(seq 60); do curl -fsS -o /dev/null http://127.0.0.1:8765/echo && exit 0; sleep 1; done
+          docker logs testserver; exit 1
+      - name: Install flpit-http (Python ${{ matrix.python }})
+        run: |
+          uv python install ${{ matrix.python }}
+          uv sync --python ${{ matrix.python }} --group test
+          uv run --no-sync python -VV
+      - name: Free-threaded build keeps the GIL off
+        if: endsWith(matrix.python, 't')
+        run: uv run --no-sync python -c "import sys, flpit.http; assert not sys._is_gil_enabled(), 'GIL re-enabled'; print('GIL disabled')"
+      - name: Tests
+        run: uv run --no-sync pytest -q -rfE --timeout 300
+
+  wheel:
+    name: Build wheel and smoke-test it
+    needs: native
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-linux-x64
+          path: src/flpit/http/_lib
+      - uses: astral-sh/setup-uv@v6
+      - name: Build the wheel (from the tree, with the library built by the native job) and the sdist
+        run: uv build --wheel && uv build --sdist
+      - name: Install the wheel in clean environments
+        run: |
+          for py in 3.12 3.14t; do
+            uv venv /tmp/smoke-$py --python $py
+            uv pip install --python /tmp/smoke-$py/bin/python dist/*.whl
+            /tmp/smoke-$py/bin/python -c "import flpit.http as h; c = h.HttpClient(); print('$py ok', h.__version__)"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/

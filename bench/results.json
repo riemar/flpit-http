@@ -1,0 +1,34 @@
+[
+ {
+  "client": "flpit_http_async",
+  "scenario": "get_small",
+  "conc": 16,
+  "n": 1000,
+  "trials": 2,
+  "rps_median": 13637.22860857992,
+  "rps_min": 11425.99999095051,
+  "rps_max": 16909.69505867029,
+  "cpu_us_per_req": 72.2705,
+  "p50_ms": 36.58636199998,
+  "p99_ms": 47.171649000006255,
+  "mean_ms_little": 1.1732589120001649,
+  "lat_includes_queue": true,
+  "threads_end": 3
+ },
+ {
+  "client": "aiohttp",
+  "scenario": "get_small",
+  "conc": 16,
+  "n": 1000,
+  "trials": 2,
+  "rps_median": 8034.179682075592,
+  "rps_min": 7858.947114221816,
+  "rps_max": 8217.404856279156,
+  "cpu_us_per_req": 121.88149999999999,
+  "p50_ms": 1.4219129999446523,
+  "p99_ms": 3.3066089999920223,
+  "mean_ms_little": 1.9914914319997479,
+  "lat_includes_queue": false,
+  "threads_end": 1
+ }
+]
